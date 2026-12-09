@@ -1,0 +1,63 @@
+name: Build J2ME UNO
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Java 8 for Java ME bytecode
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '8'
+      - name: Set up Java 17 for Maven and ProGuard
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+      - name: Compile and resolve dependencies
+        run: mvn --batch-mode --no-transfer-progress package dependency:build-classpath -Dmdep.includeScope=runtime -Dmdep.outputFile=target/runtime-classpath.txt
+      - name: Copy Java ME APIs
+        run: mvn --batch-mode --no-transfer-progress dependency:copy-dependencies -DincludeScope=provided -DoutputDirectory=target/me-libs
+      - name: Copy runtime libraries
+        run: mvn --batch-mode --no-transfer-progress dependency:copy-dependencies -DincludeScope=runtime -DoutputDirectory=target/runtime-libs
+      - name: Convert to Java ME bytecode
+        shell: bash
+        run: |
+          CP="target/me-libs/*:target/runtime-libs/*:$(cat target/runtime-classpath.txt)"
+          java -cp "$CP" proguard.ProGuard @proguard.conf
+      - name: Assemble JAR and JAD
+        shell: bash
+        run: |
+          mkdir -p dist
+          cp target/j2me-uno-me.jar dist/j2me-uno.jar
+          JAR_SIZE="$(stat -c%s dist/j2me-uno.jar)"
+          cat > dist/j2me-uno.jad <<EOF
+          MIDlet-Name: J2ME UNO
+          MIDlet-Version: 0.1.0
+          MIDlet-Vendor: PavleP1
+          MIDlet-1: J2ME UNO,,com.pavlep1.uno.UnoMIDlet
+          MIDlet-Jar-URL: j2me-uno.jar
+          MIDlet-Jar-Size: ${JAR_SIZE}
+          MicroEdition-Configuration: CLDC-1.1
+          MicroEdition-Profile: MIDP-2.0
+          EOF
+          jar tf dist/j2me-uno.jar | grep -q 'com/pavlep1/uno/UnoMIDlet.class'
+      - name: Upload installable JAR and JAD
+        uses: actions/upload-artifact@v4
+        with:
+          name: j2me-uno-${{ github.sha }}
+          path: dist/*
+          if-no-files-found: error
