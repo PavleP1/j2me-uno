@@ -21,7 +21,7 @@
     <plugins>
       <plugin>
         <groupId>org.apache.maven.plugins</groupId><artifactId>maven-compiler-plugin</artifactId><version>3.13.0</version>
-        <configuration><source>1.4</source><target>1.4</target><encoding>UTF-8</encoding><showWarnings>true</showWarnings></configuration>
+        <configuration><source>1.4</source><target>1.4</target><fork>true</fork><executable>${env.JAVA_HOME_8_X64}/bin/javac</executable><encoding>UTF-8</encoding><showWarnings>true</showWarnings></configuration>
       </plugin>
       <plugin>
         <groupId>org.apache.maven.plugins</groupId><artifactId>maven-jar-plugin</artifactId><version>3.4.2</version>
